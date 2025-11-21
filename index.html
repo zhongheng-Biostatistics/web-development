@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>精美 3D 太阳系 - 超清版</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-family: Arial;
+            font-size: 16px;
+            text-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="info">🌟 精美3D太阳系 | 超清纹理 | 拖动旋转 | 滚轮缩放</div>
+
+    <script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // 场景
+        const scene = new THREE.Scene();
+
+        // 相机
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 5000);
+        camera.position.set(0, 150, 500);
+
+        // 渲染器 - 超高对比度配置
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);  // 高清渲染
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 5.0;  // 极高曝光度，增强对比度
+        document.body.appendChild(renderer.domElement);
+
+        // 控制器
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 50;
+        controls.maxDistance = 1500;
+
+        // 星空背景
+        const starsGeo = new THREE.BufferGeometry();
+        const starsVerts = [];
+        for (let i = 0; i < 8000; i++) {
+            starsVerts.push(
+                (Math.random() - 0.5) * 4000,
+                (Math.random() - 0.5) * 4000,
+                (Math.random() - 0.5) * 4000
+            );
+        }
+        starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starsVerts, 3));
+        scene.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2 })));
+
+        // 灯光 - 优化对比度
+        scene.add(new THREE.AmbientLight(0xffffff, 2.0));  // 适中环境光
+        const sunLight = new THREE.PointLight(0xffffff, 25, 5000);  // 超强定向光
+        sunLight.position.set(0, 0, 0);
+        scene.add(sunLight);
+
+        // 纹理加载器 - 最大清晰度配置
+        const texLoader = new THREE.TextureLoader();
+        const maxAniso = 16;  // 最大各向异性过滤
+
+        function loadTexture(filename) {
+            const tex = texLoader.load(`textures/${filename}`);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = maxAniso;  // 最大各向异性过滤
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            tex.generateMipmaps = true;
+            return tex;
+        }
+
+        // 太阳
+        const sunTex = loadTexture('sun.jpg');
+        const sun = new THREE.Mesh(
+            new THREE.SphereGeometry(30, 64, 64),
+            new THREE.MeshBasicMaterial({
+                map: sunTex,
+                emissive: 0xffaa00,
+                emissiveIntensity: 1.2
+            })
+        );
+        scene.add(sun);
+
+        // 太阳光晕
+        const glow1 = new THREE.Mesh(
+            new THREE.SphereGeometry(35, 64, 64),
+            new THREE.MeshBasicMaterial({
+                color: 0xffaa00,
+                transparent: true,
+                opacity: 0.4,
+                side: THREE.BackSide
+            })
+        );
+        scene.add(glow1);
+
+        const glow2 = new THREE.Mesh(
+            new THREE.SphereGeometry(42, 64, 64),
+            new THREE.MeshBasicMaterial({
+                color: 0xff8800,
+                transparent: true,
+                opacity: 0.2,
+                side: THREE.BackSide
+            })
+        );
+        scene.add(glow2);
+
+        // 行星数据 - 降低自发光显示更多纹理细节
+        const planetsData = [
+            { name: "水星", dist: 70, size: 5, speed: 0.04, tex: "mercury.jpg", emissive: 0.02 },
+            { name: "金星", dist: 100, size: 8, speed: 0.03, tex: "venus.jpg", emissive: 0.02 },
+            { name: "地球", dist: 140, size: 9, speed: 0.02, tex: "earth.jpg", emissive: 0.02 },
+            { name: "火星", dist: 180, size: 6, speed: 0.018, tex: "mars.jpg", emissive: 0.02 },
+            { name: "木星", dist: 250, size: 22, speed: 0.010, tex: "jupiter.jpg", emissive: 0.01 },
+            { name: "土星", dist: 330, size: 19, speed: 0.008, tex: "saturn.jpg", emissive: 0.01, hasRings: true },
+            { name: "天王星", dist: 410, size: 14, speed: 0.005, tex: "uranus.jpg", emissive: 0.02 },
+            { name: "海王星", dist: 490, size: 14, speed: 0.004, tex: "neptune.jpg", emissive: 0.02 }
+        ];
+
+        const planets = [];
+
+        // 创建行星
+        planetsData.forEach(p => {
+            const texture = loadTexture(p.tex);
+
+            const planet = new THREE.Mesh(
+                new THREE.SphereGeometry(p.size, 64, 64),
+                new THREE.MeshStandardMaterial({
+                    map: texture,
+                    roughness: 1.0,  // 完全粗糙，纹理最清晰
+                    metalness: 0,    // 完全非金属
+                    emissiveIntensity: p.emissive
+                })
+            );
+            planet.position.x = p.dist;
+            scene.add(planet);
+
+            // 土星环
+            if (p.hasRings) {
+                const ringTex = loadTexture('saturn_ring.png');
+                const ringGeo = new THREE.RingGeometry(p.size * 1.4, p.size * 2.3, 64);
+
+                // UV映射
+                const pos = ringGeo.attributes.position;
+                const uv = ringGeo.attributes.uv;
+                for (let i = 0; i < pos.count; i++) {
+                    const x = pos.getX(i);
+                    const y = pos.getY(i);
+                    const len = Math.sqrt(x * x + y * y);
+                    uv.setXY(i, len / (p.size * 2.3), 0);
+                }
+
+                const ring = new THREE.Mesh(
+                    ringGeo,
+                    new THREE.MeshStandardMaterial({
+                        map: ringTex,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.95,
+                        roughness: 1.0,
+                        metalness: 0
+                    })
+                );
+                ring.rotation.x = Math.PI / 2 + 0.3;
+                planet.add(ring);
+            }
+
+            // 轨道
+            const orbit = new THREE.Mesh(
+                new THREE.RingGeometry(p.dist - 0.5, p.dist + 0.5, 128),
+                new THREE.MeshBasicMaterial({
+                    color: 0x777777,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.25
+                })
+            );
+            orbit.rotation.x = Math.PI / 2;
+            scene.add(orbit);
+
+            planets.push({ mesh: planet, ...p, angle: Math.random() * Math.PI * 2 });
+        });
+
+        // 动画
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.01;
+
+            // 太阳旋转和光晕脉动
+            sun.rotation.y += 0.002;
+            glow1.rotation.y -= 0.003;
+            glow2.rotation.y += 0.0015;
+            const s1 = 1 + Math.sin(time * 0.5) * 0.03;
+            const s2 = 1 + Math.sin(time * 0.5 + Math.PI) * 0.04;
+            glow1.scale.set(s1, s1, s1);
+            glow2.scale.set(s2, s2, s2);
+
+            // 行星运动
+            planets.forEach(p => {
+                p.angle += p.speed;
+                p.mesh.position.x = Math.cos(p.angle) * p.dist;
+                p.mesh.position.z = Math.sin(p.angle) * p.dist;
+                p.mesh.rotation.y += 0.008;
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // 窗口自适应
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+
+</body>
+
+</html>
